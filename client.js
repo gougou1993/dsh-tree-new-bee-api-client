@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({
     const zh = {
       title: 'Tree New Bee 接口请求', subtitle: '类 Postman 的接口调试工具：请求构造、集合树、环境变量、常用头与历史记录。',
       collection: '集合', history: '历史', save: '保存请求', saved: '已保存',
+      saveUpdate: '保存更新', newRequest: '新建请求', editingHint: '正在编辑：{name}', resolvedUrl: '实际地址',
       log: '日志', logReq: '请求', logResp: '响应', logTime: '时间', logStatus: '状态', logDuration: '耗时',
       logHeaders: '请求头', logBody: '请求体', logRespBody: '响应体', logRespHeaders: '响应头',
       logMethod: '方法', logUrl: 'URL', logClear: '清空日志', logEmpty: '暂无日志记录',
@@ -91,6 +92,7 @@ window.__ModuleLoader__.load({
     const en = {
       title: 'Tree New Bee API Client', subtitle: 'Postman-style API testing: request builder, collection tree, environments, common headers and history.',
       collection: 'Collection', history: 'History', save: 'Save request', saved: 'Saved',
+      saveUpdate: 'Save changes', newRequest: 'New request', editingHint: 'Editing: {name}', resolvedUrl: 'Resolved URL',
       log: 'Log', logReq: 'Request', logResp: 'Response', logTime: 'Time', logStatus: 'Status', logDuration: 'Duration',
       logHeaders: 'Request headers', logBody: 'Request body', logRespBody: 'Response body', logRespHeaders: 'Response headers',
       logMethod: 'Method', logUrl: 'URL', logClear: 'Clear log', logEmpty: 'No log entries',
@@ -462,6 +464,7 @@ window.__ModuleLoader__.load({
       const [folderName, setFolderName] = useState('')
       const [expandedFolders, setExpandedFolders] = useState({})
       const [editingNode, setEditingNode] = useState('')
+      const [currentRequestId, setCurrentRequestId] = useState('')
       const [editValue, setEditValue] = useState('')
       const [collectionQuery, setCollectionQuery] = useState('')
       const fileRef = useRef(null)
@@ -502,6 +505,8 @@ window.__ModuleLoader__.load({
       }, [activeEnv])
       // Replace {{key}} with the active environment's value.
       const resolveVars = useCallback((s) => resolveWith(s, varMap), [varMap])
+      // Display-only: shows what {{vars}} resolve to at send time. Never written back.
+      const resolvedUrlPreview = useMemo(() => resolveWith(url, varMap), [url, varMap])
 
       const buildUrl = useCallback((extraVars) => {
         const r = (v) => resolveWith(v, { ...varMap, ...(extraVars || {}) })
@@ -703,6 +708,12 @@ window.__ModuleLoader__.load({
         }
         return null
       }, [])
+      // Replace one saved request in place, preserving its id and location.
+      const updateNodeById = useCallback((nodes, id, patch) => nodes.map((n) => {
+        if (n.id === id) return { ...n, ...patch }
+        if (n.type === 'folder') return { ...n, children: updateNodeById(n.children || [], id, patch) }
+        return n
+      }), [])
       const renameNode = useCallback((nodes, id, name) => nodes.map((n) => {
         if (n.id === id) return { ...n, name }
         if (n.type === 'folder') return { ...n, children: renameNode(n.children || [], id, name) }
@@ -730,15 +741,30 @@ window.__ModuleLoader__.load({
       const saveRequest = useCallback(() => {
         const name = saveName.trim() || (method + ' ' + url)
         if (!url.trim()) return
-        const node = { id: makeId(), type: 'request', name, method, url, params, headers, body, bodyMode, bodyRows, rawSubtype, preScript, testScript, timeout }
-        setCollection((prev) => insertNode(prev, currentFolder, node))
-        if (currentFolder) setExpandedFolders((prev) => ({ ...prev, [currentFolder]: true }))
+        // URL is saved as the template with {{vars}}; {{}} resolution happens only
+        // at send time (Postman-style), never persisted here.
+        const fields = { name, method, url, params, headers, body, bodyMode, bodyRows, rawSubtype, preScript, testScript, timeout }
+        if (currentRequestId) {
+          // Editing an existing saved request: update in place, keep id and position.
+          setCollection((prev) => updateNodeById(prev, currentRequestId, fields))
+          setErr(t('saved'))
+        } else {
+          // New request: insert as a fresh node.
+          const node = { id: makeId(), type: 'request', ...fields }
+          setCollection((prev) => insertNode(prev, currentFolder, node))
+          if (currentFolder) setExpandedFolders((prev) => ({ ...prev, [currentFolder]: true }))
+          setCurrentRequestId(node.id)
+          setErr(t('saved'))
+        }
         setSaveName('')
-      }, [saveName, method, url, params, headers, body, bodyMode, bodyRows, rawSubtype, preScript, testScript, timeout, currentFolder, insertNode])
+      }, [saveName, method, url, params, headers, body, bodyMode, bodyRows, rawSubtype, preScript, testScript, timeout, currentFolder, currentRequestId, insertNode, updateNodeById])
 
 
-      const loadSaved = useCallback((s) => {
+      const loadSaved = useCallback((s, id) => {
+        // URL stays as the template (with {{vars}}); resolution happens only at send time.
         setMethod(s.method || 'GET'); setUrl(s.url || '')
+        setCurrentRequestId(id || '')
+        setSaveName(s.name || '')
         setParams(s.params && s.params.length ? s.params : [{ key: '', value: '' }])
         setHeaders(s.headers && s.headers.length ? s.headers : [{ key: '', value: '' }])
         setBody(s.body || ''); setTimeoutV(s.timeout || '20'); setResp(null)
@@ -940,7 +966,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dshApi-treeRow', style: { paddingLeft: (depth * 12) + 'px' } },
             h('span', { className: 'dshApi-treeArrow' }, '·'),
             h('span', { className: 'dshApi-method dshApi-' + n.method }, n.method),
-            h('span', { className: 'dshApi-treePick', onClick: () => { if (editingNode !== n.id) loadSaved(n) } }, renderName(n, '')),
+            h('span', { className: 'dshApi-treePick', onClick: () => { if (editingNode !== n.id) loadSaved(n, n.id) } }, renderName(n, '')),
             h('button', { type: 'button', className: 'dshApi-mini', title: t('remove'), onClick: () => delNode(n.id) }, '×')
           )
         )
@@ -1140,8 +1166,17 @@ window.__ModuleLoader__.load({
                       )
                     )
                   ),
+                  currentRequestId ? h('div', { className: 'dshApi-editingHint' }, fmt(t('editingHint'), { name: saveName || '' })) : null,
                   h('input', { className: 'dshApi-input', value: saveName, placeholder: t('name'), onChange: (e) => setSaveName(e.target.value) }),
-                  h('button', { type: 'button', className: 'dshApi-btn dshApi-btnPrimary', onClick: saveRequest }, '+ ' + t('save')),
+                  h('div', { className: 'dshApi-row' },
+                    h('button', { type: 'button', className: 'dshApi-btn dshApi-btnPrimary', onClick: saveRequest }, currentRequestId ? t('saveUpdate') : '+ ' + t('save')),
+                    currentRequestId
+                      ? h('button', {
+                          type: 'button', className: 'dshApi-btn', title: t('newRequest'),
+                          onClick: () => { setCurrentRequestId(''); setSaveName(''); setErr(t('newRequest')) },
+                        }, '+ ' + t('newRequest'))
+                      : null
+                  ),
                   h('div', { className: 'dshApi-folderBar' },
                     h('input', { className: 'dshApi-input', value: folderName, placeholder: t('folderName'), onChange: (e) => setFolderName(e.target.value) }),
                     h('button', { type: 'button', className: 'dshApi-btn dshApi-btnSm', onClick: addFolder }, '+ ' + t('newFolder'))
@@ -1222,7 +1257,7 @@ window.__ModuleLoader__.load({
                         shown.length === 0
                           ? h('div', { className: 'dshApi-note' }, history.length ? t('noMatches') : t('noHistory'))
                           : shown.map((it) =>
-                              h('div', { key: it.id, className: 'dshApi-sideItem', onClick: () => { if (it.snapshot) loadSaved(it.snapshot) } },
+                              h('div', { key: it.id, className: 'dshApi-sideItem', onClick: () => { if (it.snapshot) loadSaved(it.snapshot, '') } },
                                 h('span', { className: 'dshApi-method dshApi-' + it.method }, it.method),
                                 h('span', { className: 'dshApi-sideName' }, (it.error ? '✗ ' : (it.status || '') + ' ') + it.url),
                                 h('span', { className: 'dshApi-timeSmall' }, new Date(it.time).toLocaleTimeString())
@@ -1247,6 +1282,12 @@ window.__ModuleLoader__.load({
                 h('input', { className: 'dshApi-input dshApi-timeout', type: 'number', value: timeout, title: t('timeout'), onChange: (e) => setTimeoutV(e.target.value) }),
                 h('button', { type: 'button', className: 'dshApi-btn dshApi-btnPrimary', disabled: sending, onClick: send }, sending ? t('sending') : t('send'))
               ),
+              resolvedUrlPreview !== url
+                ? h('div', { className: 'dshApi-resolvedUrl' },
+                    h('span', null, t('resolvedUrl') + ': '),
+                    h('span', { className: 'dshApi-resolvedUrlValue' }, resolvedUrlPreview)
+                  )
+                : null,
               h('div', { className: 'dshApi-tabs' },
                 h('button', { type: 'button', className: 'dshApi-tab' + (tab === 'params' ? ' dshApi-tabOn' : ''), onClick: () => setTab('params') }, t('params')),
                 h('button', { type: 'button', className: 'dshApi-tab' + (tab === 'headers' ? ' dshApi-tabOn' : ''), onClick: () => setTab('headers') }, t('headers')),
@@ -1719,6 +1760,9 @@ window.__ModuleLoader__.load({
 .dshApi-crumbSep{color:var(--dsw-alias-label-secondary);font-size:11px}
 .dshApi-folderBar{display:flex;gap:5px;align-items:center}
 .dshApi-folderBar .dshApi-input{flex:1 1 auto}
+.dshApi-editingHint{font-size:11px;color:var(--dsw-alias-brand-primary)}
+.dshApi-resolvedUrl{font-size:11px;color:var(--dsw-alias-label-secondary);padding:3px 8px;background:var(--dsw-alias-bg-layer-2);border-radius:6px;word-break:break-all}
+.dshApi-resolvedUrlValue{color:var(--dsw-alias-label-primary)}
 .dshApi-tree{flex:1 1 auto;overflow:auto;min-height:80px}
 .dshApi-search{flex:0 0 auto}
 .dshApi-treeFolder,.dshApi-treeRequest{font-size:12px}

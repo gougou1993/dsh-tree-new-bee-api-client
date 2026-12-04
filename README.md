@@ -11,7 +11,7 @@ Requests run on the Host via `fetch`; the client sends the method, URL, headers 
 | Field | Value |
 | --- | --- |
 | Package | `@oakzhong/dsh-tree-new-bee-api-client` |
-| Version | `1.3.3` |
+| Version | `1.3.4` |
 | Entry | `index.js` (Host) · `client.js` (Client) |
 | Type | DSH bundle plugin, ES module (`"type": "module"`, `"private": false`, public publish) |
 | Sidebar entry | Tree New Bee API Client (left sidebar) |
@@ -97,3 +97,7 @@ dsh-tree-new-bee-api-client/
 - **Tests**: runs after the response; use `pm.test(name, fn)` for assertions and `pm.expect(value).to.eql(...)` / `.equal` / `.to.be.ok/true/false` / `.to.have.property()`. The response object is available as the global `response` (status/body/headers, etc.).
 - A Test Results tab in the response area shows each assertion's pass/fail status and errors. Scripts run in a restricted Function scope exposing only `pm` and `response`.
 - Script templates: both script editors have a Template dropdown with one-click insertion (appended to existing content). 8 verified templates: Pre-request (set env var, set timestamp vars, random string, increment counter) and Tests (status 200, JSON body assertion, response time < 2s, header exists).
+
+### Save & variable behaviour (Postman-style)
+- **Variables resolve at send time**: `{{vars}}` in URL/params/headers/body are replaced only when sending, never written back or saved. A read-only "Resolved URL" preview is shown under the URL bar.
+- **Save distinguishes create vs edit**: after loading a request from the collection, "Save changes" updates it in place (keeping id and position); "+ New request" resets to create mode so "Save request" creates a new entry.
