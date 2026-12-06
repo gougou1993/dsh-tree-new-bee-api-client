@@ -20,7 +20,8 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
     "index.js",
@@ -32,7 +33,10 @@
     "README.md",
     "README.zh.md",
     "USAGE.md",
-    "USAGE.zh.md"
+    "USAGE.zh.md",
+    "package.json",
+    "screenshots.json",
+    "assets/*.png"
   ],
   "dsh": {
     "manifestVersion": 1,
