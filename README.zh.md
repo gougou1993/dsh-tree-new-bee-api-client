@@ -11,7 +11,7 @@
 | 字段 | 值 |
 | --- | --- |
 | 包名 | `@oakzhong/dsh-tree-new-bee-api-client` |
-| 版本 | `1.3.4` |
+| 版本 | `1.3.5` |
 | 入口 | `index.js`（宿主）· `client.js`（客户端） |
 | 类型 | DSH bundle 插件，ES 模块（`"type": "module"`、`"private": false`、公开发布） |
 | 侧边栏入口 | Tree New Bee 接口请求（左侧） |
@@ -103,3 +103,6 @@ dsh-tree-new-bee-api-client/
 ### 保存与变量行为（Postman 风格）
 - **变量运行时替换**：URL/参数/请求头/Body 中的 `{{变量}}` 只在发送时替换，**不会写回编辑器或保存**。编辑器下方显示「实际地址」预览（只读）。
 - **保存区分新增/编辑**：从集合载入请求后编辑并点「保存更新」是就地更新（保持 id 和位置）；点「+ 新建请求」重置为新建状态，再点「保存请求」才创建新条目。
+
+## 发布（GitHub Actions）
+推送版本 tag（如 `v1.3.5`）时自动读取 `package.json` 版本，若 npm 上不存在则发布到 npm（`npm publish --access public`）并用该 tag 创建 GitHub Release（自动生成 Release Notes，附带 `npm pack` 生成的 .tgz 离线安装包）。已发布版本跳过，避免重复。需在仓库 Secrets 配置 `NPM_TOKEN`；`GITHUB_TOKEN` 由 Actions 自动提供。
