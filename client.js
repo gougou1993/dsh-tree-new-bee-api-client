@@ -13,10 +13,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'api-client'
     const STYLE_ID = 'dsh-tree-new-bee-api-client/css'
     const API = '/api/dsh-tree-new-bee-api-client'
-    const COLLECTION_KEY = 'dsh-tree-new-bee-api-client.collection.v1'
     const HISTORY_KEY = 'dsh-tree-new-bee-api-client.history.v1'
-    const ENV_KEY = 'dsh-tree-new-bee-api-client.environments.v1'
-    const ACTIVE_ENV_KEY = 'dsh-tree-new-bee-api-client.activeEnv.v1'
     const CUSTOM_HEADERS_KEY = 'dsh-tree-new-bee-api-client.customHeaders.v1'
     const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
     // Common request headers, modeled after Postman's header autocomplete.
@@ -145,6 +142,16 @@ window.__ModuleLoader__.load({
     const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => (v && v[k] != null ? v[k] : ''))
     function readJSON(key, fb) { try { const r = window.localStorage.getItem(key); return r ? JSON.parse(r) : fb } catch (_) { return fb } }
     function writeJSON(key, v) { try { window.localStorage.setItem(key, JSON.stringify(v)) } catch (_) {} }
+    // Collection + environments live on the Host (shared with agent tools).
+    async function loadData() {
+      try {
+        const d = await api('/data', {})
+        return { collection: Array.isArray(d.collection) ? d.collection : [], environments: Array.isArray(d.environments) ? d.environments : [], activeEnvId: typeof d.activeEnvId === 'string' ? d.activeEnvId : '' }
+      } catch (_) { return { collection: [], environments: [], activeEnvId: '' } }
+    }
+    function saveData(collection, environments, activeEnvId) {
+      api('/data', { collection, environments, activeEnvId }).catch(() => {})
+    }
     function makeId() { return 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7) }
     // Built-in script templates (Postman-style snippets) for quick insertion.
     const SCRIPT_TEMPLATES = {
@@ -459,7 +466,7 @@ window.__ModuleLoader__.load({
       const [resp, setResp] = useState(null)
       const [sending, setSending] = useState(false)
       const [err, setErr] = useState('')
-      const [collection, setCollection] = useState(() => readJSON(COLLECTION_KEY, []))
+      const [collection, setCollection] = useState([])
       const [currentFolder, setCurrentFolder] = useState('')   // '' = root; folder id
       const [folderName, setFolderName] = useState('')
       const [expandedFolders, setExpandedFolders] = useState({})
@@ -483,19 +490,27 @@ window.__ModuleLoader__.load({
       const [pretty, setPretty] = useState(true)
       const [sideTab, setSideTab] = useState('collection')
       const [respTab, setRespTab] = useState('body')
-      const [environments, setEnvironments] = useState(() => readJSON(ENV_KEY, []))
-      const [activeEnvId, setActiveEnvId] = useState(() => { try { return window.localStorage.getItem(ACTIVE_ENV_KEY) || '' } catch (_) { return '' } })
+      const [environments, setEnvironments] = useState([])
+      const [activeEnvId, setActiveEnvId] = useState('')
+      const [dataReady, setDataReady] = useState(false)
       const [envName, setEnvName] = useState('')
       const [showCommon, setShowCommon] = useState(false)
       const [selectedHeaders, setSelectedHeaders] = useState([])
       const [customHeaders, setCustomHeaders] = useState(() => readJSON(CUSTOM_HEADERS_KEY, []))
       const [customForm, setCustomForm] = useState({ key: '', value: '', desc: '' })
 
-      useEffect(() => { writeJSON(COLLECTION_KEY, collection) }, [collection])
+      // Load collection + environments from Host once on mount.
+      useEffect(() => {
+        let alive = true
+        loadData().then((d) => {
+          if (!alive) return
+          setCollection(d.collection); setEnvironments(d.environments); setActiveEnvId(d.activeEnvId); setDataReady(true)
+        }).catch(() => { if (alive) setDataReady(true) })
+        return () => { alive = false }
+      }, [])
+      useEffect(() => { if (dataReady) saveData(collection, environments, activeEnvId) }, [collection, environments, activeEnvId, dataReady])
       useEffect(() => { writeJSON(HISTORY_KEY, history) }, [history])
-      useEffect(() => { writeJSON(ENV_KEY, environments) }, [environments])
       useEffect(() => { writeJSON(CUSTOM_HEADERS_KEY, customHeaders) }, [customHeaders])
-      useEffect(() => { try { window.localStorage.setItem(ACTIVE_ENV_KEY, activeEnvId) } catch (_) {} }, [activeEnvId])
 
       const activeEnv = useMemo(() => environments.find((e) => e.id === activeEnvId) || null, [environments, activeEnvId])
       const varMap = useMemo(() => {

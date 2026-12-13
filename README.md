@@ -80,3 +80,23 @@ dsh plugin --profile desktop add @oakzhong/dsh-tree-new-bee-api-client
 - 点「导入 Swagger」，粘贴 Swagger 2.0 / OpenAPI 3.x 的 JSON，或填 URL 拉取。
 - 按 tag 分组生成请求，`{id}` 路径参数转为 `:id`，自动填入 query 参数和 body 示例。
 - 可指定 baseUrl（留空用文档的 servers/host）和目标文件夹；重复导入同一文档会替换旧内容，不堆叠。
+
+
+## 让 AI 帮你操作
+
+在对话里用大白话就能发请求、查集合和环境；也可以点名工具。集合与环境数据保存在宿主端，面板和 AI 工具共用同一份。
+
+| 你能说 | 对应能力 |
+| --- | --- |
+| "用 GET 请求 https://api.example.com/users" | `tree_new_bee_request` |
+| "发一下集合里那个叫'登录'的请求" | `tree_new_bee_send_saved`（自动套用当前环境的 `{{变量}}`）|
+| "列出我保存的请求" | `tree_new_bee_list_requests` |
+| "看看有哪些环境和变量" | `tree_new_bee_list_envs` |
+
+也可以手动输入斜杠命令：
+
+| 命令 | 作用 |
+| --- | --- |
+| `/tree request GET https://api.example.com/users` | 发请求（用当前环境的变量替换）|
+
+> 说明：AI 工具支持任意 HTTP 方法（GET/POST/PUT/DELETE 等），只接受 `http://` / `https://` 地址。写操作请求由你自行确认目标地址。刚装完 AI 看不到能力时，新开一个对话。

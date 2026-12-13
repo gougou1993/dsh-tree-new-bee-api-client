@@ -78,3 +78,23 @@ dsh plugin --profile desktop add @oakzhong/dsh-tree-new-bee-api-client
 - Click **Import Swagger**, paste a Swagger 2.0 / OpenAPI 3.x JSON doc or enter a URL to fetch it.
 - Endpoints are grouped by tag into requests (one per HTTP method); `{id}` path params become `:id`; query params and body examples are filled in automatically.
 - Set a baseUrl (leave blank to use the doc's servers/host) and a target folder; re-importing the same doc replaces old content instead of piling up.
+
+
+## Let AI do it
+
+Just describe what you want in chat to send requests or inspect your collection and environments — or name the tool explicitly. Collections and environments live on the Host, shared with the panel.
+
+| Say this | Under the hood |
+| --- | --- |
+| "GET https://api.example.com/users" | `tree_new_bee_request` |
+| "Send the saved request called 'login'" | `tree_new_bee_send_saved` (applies the active environment's `{{variables}}`) |
+| "List my saved requests" | `tree_new_bee_list_requests` |
+| "Show my environments and variables" | `tree_new_bee_list_envs` |
+
+Or type a slash command:
+
+| Command | Purpose |
+| --- | --- |
+| `/tree request GET https://api.example.com/users` | Send a request (uses the active environment's variables) |
+
+> Agent tools support any HTTP method (GET/POST/PUT/DELETE, etc.) and only `http://` / `https://` URLs. You are responsible for the target of write requests. If AI doesn't see these tools right after installation, start a new chat.
